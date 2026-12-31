@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, type SQL } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { orders } from "@/db/schema";
 import type { OrderFilters } from "./filters";
@@ -25,6 +25,9 @@ function conditions(filters: OrderFilters): SQL[] {
     const search = or(ilike(orders.orderId, pattern), ilike(orders.customerName, pattern), ilike(orders.product, pattern));
     if (search) clauses.push(search);
   }
+  if (filters.products && filters.products.length > 0) {
+    clauses.push(inArray(orders.product, filters.products));
+  }
   if (filters.category) clauses.push(eq(orders.category, filters.category));
   if (filters.status) clauses.push(eq(orders.status, filters.status));
   if (filters.from) clauses.push(gte(orders.orderDate, filters.from));
@@ -43,4 +46,12 @@ export async function queryOrders(db: Database, filters: OrderFilters) {
     db.select({ total: count() }).from(orders).where(where),
   ]);
   return { items, total: totals[0]?.total ?? 0 };
+}
+
+export async function listOrderCategories(db: Database): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ category: orders.category })
+    .from(orders)
+    .orderBy(asc(orders.category));
+  return rows.map((row) => row.category);
 }

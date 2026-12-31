@@ -6,6 +6,7 @@ import { z } from "zod";
 import { usePreview } from "@/components/workspace/preview-provider";
 import { createPreview } from "@/services/imports/preview";
 import { csvColumns } from "@/services/imports/validation";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function LocalPreview() {
   const { preview, setPreview } = usePreview();
@@ -48,7 +49,12 @@ export function LocalPreview() {
       <input id="csv-file" type="file" accept=".csv,text/csv" disabled={loading} onChange={selectFile}
         aria-describedby={error ? "csv-error" : undefined}
         className="mt-2 block w-full rounded-lg border border-border bg-background p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-tint file:px-3 file:py-2 file:text-primary" />
-      {loading && <p role="status" className="mt-3 text-sm">Reading CSV.</p>}
+      {loading && (
+        <div role="status" className="mt-3 grid gap-3 sm:grid-cols-3">
+          <span className="sr-only">Reading CSV</span>
+          {[0, 1, 2].map((item) => <Skeleton key={item} className="h-20" />)}
+        </div>
+      )}
       {error && <p id="csv-error" role="alert" className="mt-3 text-sm text-error">{error}</p>}
       {preview && (
         <div className="mt-6">

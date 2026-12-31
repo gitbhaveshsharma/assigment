@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { importBatches, importRejections, imports, orders } from "@/db/schema";
+import { invalidateOrderAnalytics } from "@/services/analytics/aggregate";
 import type { CsvRow } from "./batches";
 import { validateOrderRow, type ValidOrder } from "./validation";
 
@@ -19,7 +20,7 @@ const batchInput = z.object({
 
 export async function processBatch(db: Database, importId: string, batchNumber: number, rows: CsvRow[]) {
   batchInput.parse({ importId, batchNumber, rows });
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const claimed = await tx.insert(importBatches).values({
       importId, batchNumber, status: "completed", processedAt: new Date(),
     }).onConflictDoNothing().returning({ id: importBatches.id });
@@ -57,4 +58,6 @@ export async function processBatch(db: Database, importId: string, batchNumber: 
     }).where(eq(imports.id, importId));
     return { skipped: false, imported: inserted.length, rejected: rejected.length };
   });
+  if (result.imported > 0) invalidateOrderAnalytics(db);
+  return result;
 }

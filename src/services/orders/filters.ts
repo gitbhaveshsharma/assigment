@@ -9,6 +9,7 @@ export const orderFiltersSchema = z.object({
   sort: z.enum(["orderId", "customerName", "product", "category", "quantity", "amount", "orderDate", "status"]).default("orderDate"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   search: z.string().trim().max(200).optional(),
+  products: z.array(z.string().trim().min(1).max(500)).max(25).optional(),
   category: z.string().trim().min(1).max(200).optional(),
   status: z.enum(orderStatuses).optional(),
   from: z.iso.date().optional(),
