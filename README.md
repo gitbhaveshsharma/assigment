@@ -8,7 +8,9 @@ A generative model produces text and is useful for open-ended explanations. It a
 
 ## Netlify deployment
 
-For a Netlify deployment, configure the same environment variables used locally in the site settings. Keep server-side keys out of the repository. Ensure the database migrations and catalog indexing are complete before testing semantic search on the deployed site. This repository has not been deployed to Netlify by this change.
+Live application [Open Sales Order Workspace](https://gorgeous-peony-7cf5ea.netlify.app/login).
+
+For a Netlify deployment, configure the same environment variables used locally in the site settings. Keep server-side keys out of the repository. Ensure the database migrations and catalog indexing are complete before testing semantic search on the deployed site.
 
 Full-stack sales-order workspace built with Next.js, TypeScript, PostgreSQL (Supabase), Drizzle ORM, GraphQL Yoga, Pothos, Zod, Recharts, and Vitest.
 
