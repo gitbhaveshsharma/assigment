@@ -106,3 +106,4 @@ Tests cover:
 3. Add the production URL (`https://<your-app>.vercel.app/auth/callback`) to Supabase Dashboard → **Authentication → URL Configuration → Redirect URLs**.
 4. Run `npm run seed:users` once against the production Supabase project to create the `admin`, `member`, and `viewer` test accounts.
 5. Note that public Vercel deployment itself and supplying the live URL + test account credentials still need to be completed outside this environment (no Vercel CLI/token or `DATABASE_URL`/`SUPABASE_SECRET_KEY` secrets were available here).
+# assigment
