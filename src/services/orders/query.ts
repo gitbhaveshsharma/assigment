@@ -1,0 +1,46 @@
+import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
+import type { Database } from "@/db/client";
+import { orders } from "@/db/schema";
+import type { OrderFilters } from "./filters";
+
+const sortColumns = {
+  orderId: orders.orderId,
+  customerName: orders.customerName,
+  product: orders.product,
+  category: orders.category,
+  quantity: orders.quantity,
+  amount: orders.amount,
+  orderDate: orders.orderDate,
+  status: orders.status,
+};
+
+function literalPattern(value: string): string {
+  return `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+function conditions(filters: OrderFilters): SQL[] {
+  const clauses: SQL[] = [];
+  if (filters.search) {
+    const pattern = literalPattern(filters.search);
+    const search = or(ilike(orders.orderId, pattern), ilike(orders.customerName, pattern), ilike(orders.product, pattern));
+    if (search) clauses.push(search);
+  }
+  if (filters.category) clauses.push(eq(orders.category, filters.category));
+  if (filters.status) clauses.push(eq(orders.status, filters.status));
+  if (filters.from) clauses.push(gte(orders.orderDate, filters.from));
+  if (filters.to) clauses.push(lte(orders.orderDate, filters.to));
+  if (filters.minAmount) clauses.push(gte(orders.amount, filters.minAmount));
+  if (filters.maxAmount) clauses.push(lte(orders.amount, filters.maxAmount));
+  return clauses;
+}
+
+export async function queryOrders(db: Database, filters: OrderFilters) {
+  const where = and(...conditions(filters));
+  const sort = filters.direction === "asc" ? asc : desc;
+  const [items, totals] = await Promise.all([
+    db.select().from(orders).where(where).orderBy(sort(sortColumns[filters.sort]), asc(orders.id))
+      .limit(filters.pageSize).offset((filters.page - 1) * filters.pageSize),
+    db.select({ total: count() }).from(orders).where(where),
+  ]);
+  return { items, total: totals[0]?.total ?? 0 };
+}
