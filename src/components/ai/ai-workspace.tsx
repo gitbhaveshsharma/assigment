@@ -359,7 +359,7 @@ export function AiWorkspace() {
             Powered by Gemini
           </a>
           <a href="https://linkedin.com/in/bhavesh-sharma-v01" target="_blank" rel="noreferrer" className="underline">
-            Intrigued by Bhavesh Sharma
+            Integrated by Bhavesh Sharma
           </a>
           <span>AI can make mistakes. Verify important results.</span>
       </div>
