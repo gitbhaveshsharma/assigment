@@ -102,6 +102,7 @@ const orderPage = builder.objectRef<Awaited<ReturnType<typeof queryOrders>>>("Or
 const filterInput = builder.inputType("OrderFilters", {
   fields: (field) => ({
     page: field.int(), pageSize: field.int(), sort: field.string(), direction: field.string(),
+    orderId: field.string(), customerName: field.string(), product: field.string(), quantity: field.int(),
     search: field.string(), products: field.stringList(), category: field.string(), status: field.string(),
     from: field.string(), to: field.string(), minAmount: field.string(), maxAmount: field.string(),
   }),
@@ -137,6 +138,9 @@ const indexResultType = builder.objectRef<{ indexed: number; total: number }>("I
 const analyticsFilterInput = builder.inputType("AnalyticsFilters", {
   fields: (field) => ({
     from: field.string(), to: field.string(), category: field.string(), status: field.string(),
+    orderId: field.string(), customerName: field.string(), product: field.string(), quantity: field.int(),
+    minAmount: field.string(), maxAmount: field.string(), groupBy: field.string(),
+    products: field.stringList(),
   }),
 });
 
@@ -151,6 +155,13 @@ const status = builder.objectRef<Analytics["statuses"][number]>("StatusCount").i
 });
 const analytics = builder.objectRef<Analytics>("OrderAnalytics").implement({
   fields: (field) => ({
+    breakdown: field.expose("breakdown", { type: [builder.objectRef<Analytics["breakdown"][number]>("AnalyticsGroup").implement({
+      fields: (groupField) => ({
+        label: groupField.exposeString("label"),
+        count: groupField.exposeInt("count"),
+        revenue: groupField.exposeString("revenue"),
+      }),
+    })] }),
     monthly: field.expose("monthly", { type: [month] }),
     categories: field.expose("categories", { type: [category] }),
     statuses: field.expose("statuses", { type: [status] }),

@@ -18,8 +18,12 @@ function literalPattern(value: string): string {
   return `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 }
 
-function conditions(filters: OrderFilters): SQL[] {
+export function orderConditions(filters: OrderFilters): SQL[] {
   const clauses: SQL[] = [];
+  if (filters.orderId) clauses.push(eq(orders.orderId, filters.orderId));
+  if (filters.customerName) clauses.push(ilike(orders.customerName, literalPattern(filters.customerName)));
+  if (filters.product) clauses.push(ilike(orders.product, literalPattern(filters.product)));
+  if (filters.quantity) clauses.push(eq(orders.quantity, filters.quantity));
   if (filters.search) {
     const pattern = literalPattern(filters.search);
     const search = or(ilike(orders.orderId, pattern), ilike(orders.customerName, pattern), ilike(orders.product, pattern));
@@ -38,13 +42,12 @@ function conditions(filters: OrderFilters): SQL[] {
 }
 
 export async function queryOrders(db: Database, filters: OrderFilters) {
-  const where = and(...conditions(filters));
+  const where = and(...orderConditions(filters));
   const sort = filters.direction === "asc" ? asc : desc;
-  const [items, totals] = await Promise.all([
-    db.select().from(orders).where(where).orderBy(sort(sortColumns[filters.sort]), asc(orders.id))
-      .limit(filters.pageSize).offset((filters.page - 1) * filters.pageSize),
-    db.select({ total: count() }).from(orders).where(where),
-  ]);
+  const items = await db.select().from(orders).where(where)
+    .orderBy(sort(sortColumns[filters.sort]), asc(orders.id))
+    .limit(filters.pageSize).offset((filters.page - 1) * filters.pageSize);
+  const totals = await db.select({ total: count() }).from(orders).where(where);
   return { items, total: totals[0]?.total ?? 0 };
 }
 

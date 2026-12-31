@@ -13,7 +13,7 @@ const databaseUrlSchema = z
 export function createDatabase() {
   const url = databaseUrlSchema.parse(process.env.DATABASE_URL);
   const client = postgres(url, { max: 1, prepare: false });
-  return { db: drizzle(client, { schema }), close: () => client.end() };
+  return { db: drizzle(client, { schema }), close: () => client.end({ timeout: 2 }) };
 }
 
 type DbInstance = ReturnType<typeof createDatabase>["db"];

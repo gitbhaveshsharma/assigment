@@ -126,19 +126,15 @@ export async function embedTexts(
 }
 
 export async function getEmbeddingStats(db: Database, configured: boolean) {
-  const [catalogRows, indexedRows] = await Promise.all([
-    db.execute<{ total: string }>(sql`
-      SELECT count(*)::text AS total
-      FROM (SELECT DISTINCT product, category FROM public.orders) AS catalog
-    `),
-    db.execute<{ total: string }>(sql`
-      SELECT count(*)::text AS total FROM public.product_embeddings
-    `),
-  ]);
+  const rows = await db.execute<{ catalog_count: string; indexed_count: string }>(sql`
+    SELECT
+      (SELECT count(*)::text FROM (SELECT DISTINCT product, category FROM public.orders) AS catalog) AS catalog_count,
+      (SELECT count(*)::text FROM public.product_embeddings) AS indexed_count
+  `);
 
   return {
-    catalogCount: Number(catalogRows[0]?.total ?? 0),
-    indexedCount: Number(indexedRows[0]?.total ?? 0),
+    catalogCount: Number(rows[0]?.catalog_count ?? 0),
+    indexedCount: Number(rows[0]?.indexed_count ?? 0),
     configured,
   };
 }
@@ -186,6 +182,7 @@ export async function semanticProductSearch(
   question: string,
   config: EmbeddingConfig,
   limit = 10,
+  trace?: (stage: string) => void,
 ): Promise<SemanticProductMatch[]> {
   const queryText = z.string().trim().min(1, "Enter a search query").max(500).safeParse(question);
   if (!queryText.success) {
@@ -193,8 +190,11 @@ export async function semanticProductSearch(
   }
   const safeLimit = z.number().int().min(1).max(25).parse(limit);
 
-  const stats = await getEmbeddingStats(db, true);
-  if (stats.indexedCount === 0) {
+  const indexed = await db.execute<{ present: boolean }>(sql`
+    SELECT EXISTS (SELECT 1 FROM public.product_embeddings WHERE model = ${config.model}) AS present
+  `);
+  trace?.("Index availability checked");
+  if (!indexed[0]?.present) {
     throw new AppError(
       "BAD_REQUEST",
       "No products are indexed yet. An admin or member can index the catalog from the Imports page.",
@@ -202,6 +202,7 @@ export async function semanticProductSearch(
   }
 
   const [vector] = await embedTexts([queryText.data], "query", config);
+  trace?.("Query embedding received");
   const pgVector = formatPgVector(vector);
 
   const rows = await db.execute<{ product: string; category: string; similarity: string }>(sql`
@@ -210,9 +211,11 @@ export async function semanticProductSearch(
       category,
       (1 - (embedding <=> ${pgVector}::extensions.vector))::text AS similarity
     FROM public.product_embeddings
+    WHERE model = ${config.model}
     ORDER BY embedding <=> ${pgVector}::extensions.vector
     LIMIT ${safeLimit}
   `);
+  trace?.("Vector matches received");
 
   return rows.map((row) => ({
     product: row.product,

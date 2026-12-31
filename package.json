@@ -19,6 +19,7 @@
     "seed:users": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --import tsx scripts/seed-users.ts",
     "test:rbac": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --import tsx scripts/test-rbac.ts",
     "test:search": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --import tsx scripts/test-real-search.ts",
+    "test:semantic": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --import tsx scripts/test-semantic-quality.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate"
   },

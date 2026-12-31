@@ -1,8 +1,10 @@
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { orders } from "@/db/schema";
 import { analyticsFiltersSchema, type AnalyticsFilters } from "./filters";
+import { orderConditions } from "@/services/orders/query";
+import { orderFiltersSchema } from "@/services/orders/filters";
 
 const aggregateRows = z.array(z.object({
   kind: z.enum(["month", "category", "status"]),
@@ -13,12 +15,7 @@ const aggregateRows = z.array(z.object({
 
 async function readAnalytics(db: Database, filters: AnalyticsFilters) {
   const month = sql`to_char(${orders.orderDate}, 'YYYY-MM')`;
-  const where = and(
-    filters.from ? gte(orders.orderDate, filters.from) : undefined,
-    filters.to ? lte(orders.orderDate, filters.to) : undefined,
-    filters.category ? eq(orders.category, filters.category) : undefined,
-    filters.status ? eq(orders.status, filters.status) : undefined,
-  ) ?? sql`true`;
+  const where = and(...orderConditions(orderFiltersSchema.parse(filters))) ?? sql`true`;
   const rows = aggregateRows.parse(await db.execute(sql`
     select
       case
@@ -45,7 +42,18 @@ async function readAnalytics(db: Database, filters: AnalyticsFilters) {
   monthly.sort((a, b) => a.month.localeCompare(b.month));
   categories.sort((a, b) => a.category.localeCompare(b.category));
   statuses.sort((a, b) => a.status.localeCompare(b.status));
-  return { monthly, categories, statuses };
+  const dimensions = {
+    month, category: orders.category, status: orders.status, product: orders.product,
+    customerName: orders.customerName, orderId: orders.orderId, quantity: orders.quantity, amount: orders.amount,
+    categoryStatus: sql`concat(${orders.category}, ' / ', ${orders.status})`,
+  };
+  const dimension = filters.groupBy ? dimensions[filters.groupBy] : month;
+  const breakdown = filters.groupBy ? await db.execute(sql`
+    select ${dimension}::text as label, count(*)::int as count, sum(${orders.amount})::text as revenue
+    from ${orders} where ${where}
+    group by ${dimension} order by count(*) desc limit 30
+  `).then((result) => z.array(z.object({ label: z.string(), count: z.number(), revenue: z.string() })).parse(result)) : [];
+  return { monthly, categories, statuses, breakdown };
 }
 
 type AnalyticsResult = Awaited<ReturnType<typeof readAnalytics>>;

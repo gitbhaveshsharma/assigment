@@ -1,5 +1,15 @@
 # Sales Order Workspace
 
+## Why Gemini embeddings
+
+We chose Gemini embeddings for product discovery because the task is to rank existing catalog products by similarity. Embeddings let us compare a query with stored product vectors in pgvector, including queries in different languages. The catalog vectors can be reused across searches.
+
+A generative model produces text and is useful for open-ended explanations. It adds a generation call and can invent product names. Our tables and charts come from PostgreSQL, and the current explanations are calculated from those results. Embedding similarity is approximate, so some matches can still be irrelevant.
+
+## Netlify deployment
+
+For a Netlify deployment, configure the same environment variables used locally in the site settings. Keep server-side keys out of the repository. Ensure the database migrations and catalog indexing are complete before testing semantic search on the deployed site. This repository has not been deployed to Netlify by this change.
+
 Full-stack sales-order workspace built with Next.js, TypeScript, PostgreSQL (Supabase), Drizzle ORM, GraphQL Yoga, Pothos, Zod, Recharts, and Vitest.
 
 ## What is implemented

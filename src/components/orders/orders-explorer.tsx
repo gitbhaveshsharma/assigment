@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { executeGraphQL } from "@/lib/graphql/client";
 import { orderStatuses } from "@/services/imports/validation";
 import { orderFiltersSchema } from "@/services/orders/filters";
+import { extractOrderFilters } from "@/services/orders/natural-filters";
+import { TableLoadingCaption, TableSkeletonRows } from "@/components/ui/table-skeleton";
 
 type OrderItem = {
   orderId: string;
@@ -84,6 +86,7 @@ export function OrdersExplorer() {
   const [question, setQuestion] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [matches, setMatches] = useState<SemanticMatch[]>([]);
+  const [searched, setSearched] = useState(false);
 
   const loadOrders = useCallback(async () => {
     if (!parsed.success) {
@@ -123,6 +126,7 @@ export function OrdersExplorer() {
   const items = data?.orders.items ?? [];
   const categories = data?.categories ?? [];
   const pages = Math.max(1, Math.ceil(total / filters.pageSize));
+  const semanticMode = aiLoading || searched || matches.length > 0 || Boolean(filters.products?.length);
 
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,9 +144,20 @@ export function OrdersExplorer() {
     event.preventDefault();
     if (!question.trim()) return;
     setAiLoading(true);
+    setSearched(true);
+    setMatches([]);
     try {
+      const { filters: extracted, productText } = extractOrderFilters(question);
+      if (!productText && Object.keys(extracted).length > 0) {
+        const next = new URLSearchParams();
+        Object.entries(extracted).forEach(([key, value]) => next.set(key, value));
+        next.set("page", "1");
+        router.push(`/orders?${next}`);
+        toast.success("Order filters applied");
+        return;
+      }
       const result = await executeGraphQL<{ semanticSearch: SemanticMatch[] }>(SEMANTIC_SEARCH_QUERY, {
-        question: question.trim(),
+        question: productText || question.trim(),
         limit: 8,
       });
       const found = result.semanticSearch;
@@ -151,8 +166,8 @@ export function OrdersExplorer() {
         toast.info("No similar products found");
         return;
       }
-      const next = new URLSearchParams(paramsKey);
-      next.delete("products");
+      const next = new URLSearchParams();
+      Object.entries(extracted).forEach(([key, value]) => next.set(key, value));
       const uniqueProducts = [...new Set(found.map((item) => item.product))];
       for (const product of uniqueProducts) {
         next.append("products", product);
@@ -165,6 +180,13 @@ export function OrdersExplorer() {
     } finally {
       setAiLoading(false);
     }
+  }
+
+  function clearSemanticSearch() {
+    setQuestion("");
+    setMatches([]);
+    setSearched(false);
+    router.push("/orders");
   }
 
   async function copyShareLink() {
@@ -184,7 +206,7 @@ export function OrdersExplorer() {
 
   return (
     <div className="mt-6 space-y-5">
-      <section className="space-y-3 rounded-xl border border-border bg-tint p-4">
+      <section aria-busy={aiLoading} className="space-y-3 rounded-xl border border-border bg-tint p-4">
         <form onSubmit={submitSemanticSearch} className="flex flex-wrap items-end gap-3">
           <label className="min-w-64 flex-1 text-sm font-medium">
             Semantic product search (Gemini Embeddings + pgvector)
@@ -205,6 +227,15 @@ export function OrdersExplorer() {
           </button>
         </form>
 
+        {aiLoading && (
+          <div role="status" className="rounded-lg border border-border bg-surface p-3">
+            <p className="text-sm font-medium text-primary">Finding related products...</p>
+            <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-tint">
+              <div className="h-full w-1/3 rounded-full bg-primary motion-safe:animate-pulse" />
+            </div>
+          </div>
+        )}
+
         {matches.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-primary">Closest products:</span>
@@ -219,7 +250,7 @@ export function OrdersExplorer() {
           </div>
         )}
 
-        {filters.products && filters.products.length > 0 && matches.length === 0 && (
+        {!aiLoading && filters.products && filters.products.length > 0 && matches.length === 0 && (
           <p className="text-xs text-primary">
             Filtered to {filters.products.length} semantic product match(es).{" "}
             <Link href="/orders" className="underline">
@@ -227,8 +258,23 @@ export function OrdersExplorer() {
             </Link>
           </p>
         )}
+        {!aiLoading && semanticMode && (filters.status || filters.minAmount || filters.maxAmount) && (
+          <p className="text-sm text-primary">
+            Applied filters
+            {filters.status && ` · Status: ${filters.status}`}
+            {filters.minAmount && filters.minAmount === filters.maxAmount
+              ? ` · Amount: ${filters.minAmount}`
+              : `${filters.minAmount ? ` · Minimum: ${filters.minAmount}` : ""}${filters.maxAmount ? ` · Maximum: ${filters.maxAmount}` : ""}`}
+          </p>
+        )}
+        {semanticMode && !aiLoading && (
+          <button type="button" onClick={clearSemanticSearch} className="text-sm font-medium text-primary underline">
+            Clear search and show filters
+          </button>
+        )}
       </section>
 
+      {!semanticMode && (
       <form
         key={paramsKey}
         onSubmit={submitFilters}
@@ -336,6 +382,7 @@ export function OrdersExplorer() {
           </Link>
         </div>
       </form>
+      )}
 
       {error && (
         <p role="alert" className="rounded-lg border border-error/30 bg-error/5 px-4 py-3 text-sm text-error">
@@ -346,7 +393,7 @@ export function OrdersExplorer() {
       <div className="overflow-x-auto rounded-xl border border-border bg-surface">
         <table className="w-full text-left text-sm">
           <caption className="p-4 text-left font-medium">
-            {loading ? "Loading orders..." : `${total.toLocaleString()} matching orders`}
+            {loading || aiLoading ? <TableLoadingCaption label="Loading matching orders" /> : `${total.toLocaleString()} matching orders`}
           </caption>
           <thead className="bg-tint">
             <tr>
@@ -358,7 +405,8 @@ export function OrdersExplorer() {
             </tr>
           </thead>
           <tbody>
-            {!loading &&
+            {(loading || aiLoading) && <TableSkeletonRows columns={8} />}
+            {!loading && !aiLoading &&
               items.map((order) => (
                 <tr key={order.orderId} className="border-t border-border">
                   <td className="whitespace-nowrap p-3 font-mono text-xs">{order.orderId}</td>
@@ -373,7 +421,7 @@ export function OrdersExplorer() {
               ))}
           </tbody>
         </table>
-        {!loading && items.length === 0 && !error && (
+        {!loading && !aiLoading && items.length === 0 && !error && (
           <p className="p-4 text-sm">No orders match this view. Import a CSV or adjust your filters.</p>
         )}
       </div>
