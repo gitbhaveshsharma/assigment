@@ -1,5 +1,11 @@
-import { EmptySection } from "@/components/workspace/empty-section";
+import { LocalPreview } from "@/components/imports/local-preview";
 
 export default function ImportsPage() {
-  return <EmptySection title="Imports" description="Track CSV imports and review rejected rows." emptyMessage="The import workflow is not available yet." />;
+  return (
+    <>
+      <h1 className="text-3xl font-semibold tracking-tight">Imports</h1>
+      <p className="mt-2">Inspect CSV rows and validation results.</p>
+      <LocalPreview />
+    </>
+  );
 }

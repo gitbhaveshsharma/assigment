@@ -10,6 +10,7 @@
   --color-tint: #eef5e2;
   --color-border: #d5e3bf;
   --color-text: #1a1f16;
+  --color-error: #b42318;
 }
 
 body {
